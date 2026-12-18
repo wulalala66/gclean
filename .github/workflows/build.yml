@@ -20,11 +20,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Generate signing keystore
+        run: |
+          mkdir -p module/keystore
+          keytool -genkeypair -keystore module/keystore/gclean.jks -alias gclean \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Gclean, OU=Gclean, O=Gclean, L=Local, ST=Local, C=CN"
+          printf 'storeFile=keystore/gclean.jks\nstorePassword=android\nkeyAlias=gclean\nkeyPassword=android\n' > module/keystore/signing.properties
+
       - name: Build release APK
         run: |
           cd module
           chmod +x gradlew
           ./gradlew --console=plain assembleRelease
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose module/app/build/outputs/apk/release/*.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
