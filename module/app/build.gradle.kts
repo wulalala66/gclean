@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.harrysuta.gclean"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
         // 只保留需要的 CPU ABI：本模块无自研 native，唯一的 .so 来自 androidx
         ndk {
             abiFilters += listOf("arm64-v8a")

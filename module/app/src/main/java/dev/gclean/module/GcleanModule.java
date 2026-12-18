@@ -462,25 +462,28 @@ public class GcleanModule extends XposedModule {
     private static void executeCommand(final android.content.Context ctx,
                                        final android.content.pm.ApplicationInfo ai,
                                        String cmd, String raw) {
-        if (cmd == null || cmd.isEmpty()) {
+        if (cmd == null || cmd.isEmpty() || raw == null || raw.isEmpty()) {
             return;
         }
         // raw 形如 "serial" 或 "serial|value"（value 用于 verbose 这类带参命令）
-        String serial = raw == null ? "" : raw;
+        String serial = raw;
         String value = "";
         int bar = serial.indexOf('|');
         if (bar >= 0) {
             value = serial.substring(bar + 1);
             serial = serial.substring(0, bar);
         }
-        if (!serial.isEmpty()) {
-            String k = "cmd_" + cmd;
-            if (serial.equals(dev.gclean.module.HostConfig.getMeta(ctx, k))) {
-                return;
-            }
-            dev.gclean.module.HostConfig.putMeta(ctx, k, serial);
+        // 没有 serial 的命令无法去重：取不到命令时（key 不存在）会得到空串，
+        // 若照常执行，clear/reset 每次启动都会命中。直接拒绝，绝不无 serial 执行。
+        if (serial.isEmpty()) {
+            return;
         }
-        GcleanLog.i("命令: 执行 " + cmd + (serial.isEmpty() ? "" : " #" + serial));
+        String k = "cmd_" + cmd;
+        if (serial.equals(dev.gclean.module.HostConfig.getMeta(ctx, k))) {
+            return;
+        }
+        dev.gclean.module.HostConfig.putMeta(ctx, k, serial);
+        GcleanLog.i("命令: 执行 " + cmd + " #" + serial);
         if ("clear".equals(cmd)) {
             clearHostCaches(ai);
             dev.gclean.module.hooks.AdaptDialog.requestRescan(ctx);
@@ -516,9 +519,15 @@ public class GcleanModule extends XposedModule {
                 return;
             }
             GcleanLog.setVerbose(!"0".equals(cmd.getString("verbose", "1")));
-            executeCommand(ctx, ai, "clear", cmd.getString("clear", ""));
-            executeCommand(ctx, ai, "reset", cmd.getString("reset", ""));
-            executeCommand(ctx, ai, "verbose", cmd.getString("verbose", ""));
+            if (cmd.contains("clear")) {
+                executeCommand(ctx, ai, "clear", cmd.getString("clear", ""));
+            }
+            if (cmd.contains("reset")) {
+                executeCommand(ctx, ai, "reset", cmd.getString("reset", ""));
+            }
+            if (cmd.contains("verbose")) {
+                executeCommand(ctx, ai, "verbose", cmd.getString("verbose", ""));
+            }
         } catch (Throwable t) {
             GcleanLog.w("命令消费失败: " + t);
         }
